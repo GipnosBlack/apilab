@@ -21,7 +21,7 @@ def main_menu():
 @dp.message(Command("start"))
 async def start(message: types.Message):
         await message.answer(
-        f"Йо, {message.from_user.first_name}! 🔥 Бот обновлён через VS Code! ес",
+        f"Йо, {message.from_user.first_name}!",
         reply_markup=main_menu()
     )
 
