@@ -4,6 +4,7 @@ import random
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.enums import ReactionTypeEmoji
 
 # === КОНФИГУРАЦИЯ ===
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -12,6 +13,9 @@ os.makedirs(MEDIA_DIR, exist_ok=True)
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
+
+# Хранилище последнего сообщения пользователя (для реакций)
+last_user_message_id = {}
 
 # === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
 def main_menu():
@@ -26,6 +30,7 @@ def main_menu():
 # === ОБРАБОТЧИКИ КОМАНД И КНОПОК ===
 @dp.message(Command("start"))
 async def start(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(
         f"Йо, {message.from_user.first_name}! 🔥 Бот обновлён через VS Code!",
         reply_markup=main_menu()
@@ -33,13 +38,16 @@ async def start(message: types.Message):
 
 @dp.message(Command("help"))
 async def help_cmd(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(
         "Команды:\n/start — меню\n/help — помощь\n\n"
-        "Отправь мне фото, видео, голосовое, документ или кружочек!"
+        "Отправь мне фото, видео, голосовое, документ или кружочек!\n"
+        "Поставь реакцию на моё сообщение — я отвечу тем же!"
     )
 
 @dp.message(F.text == "ℹ️ Инфо")
 async def info(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer("🤖 API Lab Bot v2\nСтек: Python + aiogram 3\nХостинг: VPS Ubuntu 24.04")
 
 @dp.message(F.text == "🆘 Помощь")
@@ -48,6 +56,7 @@ async def help_btn(message: types.Message):
 
 @dp.message(F.text == "🎲 Число")
 async def number(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     n = random.randint(1, 100)
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="🔄 Ещё раз", callback_data="reroll")]
@@ -63,20 +72,21 @@ async def reroll(callback: types.CallbackQuery):
     await callback.message.edit_text(f"🎲 Твоё число: <b>{n}</b>", reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
-# === ЭХО ДЛЯ ЭМОДЗИ И СТИКЕРОВ (без сохранения) ===
+# === ЭХО ДЛЯ СТИКЕРОВ И ЭМОДЗИ ===
 @dp.message(F.sticker)
 async def echo_sticker(message: types.Message):
-    # Отправляем тот же стикер обратно
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer_sticker(sticker=message.sticker.file_id)
 
-@dp.message(F.emoji) 
+@dp.message(F.text.regexp(r'^[\U0001F600-\U0001F64F\U0001F300-\U0001F5FF\U0001F680-\U0001F6FF\U0001F1E0-\U0001F1FF\U00002702-\U000027B0\U000024C2-\U0001F251]+$'))
 async def echo_emoji(message: types.Message):
-    # Если сообщение состоит только из эмодзи — отправляем его же
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(message.text)
 
 # === ОБРАБОТЧИКИ МЕДИА (с сохранением) ===
 @dp.message(F.photo)
 async def handle_photo(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     photo = message.photo[-1]
     file_path = await bot.download(photo)
     
@@ -92,6 +102,7 @@ async def handle_photo(message: types.Message):
 
 @dp.message(F.video)
 async def handle_video(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     video = message.video
     file_path = await bot.download(video)
     
@@ -108,6 +119,7 @@ async def handle_video(message: types.Message):
 
 @dp.message(F.voice)
 async def handle_voice(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     voice = message.voice
     file_path = await bot.download(voice)
     
@@ -123,6 +135,7 @@ async def handle_voice(message: types.Message):
 
 @dp.message(F.document)
 async def handle_document(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     doc = message.document
     file_path = await bot.download(doc)
     
@@ -138,9 +151,9 @@ async def handle_document(message: types.Message):
         f"Сохранено как: {os.path.basename(save_path)}"
     )
 
-# === КРУЖОЧКИ (VIDEO NOTE) - сохраняем как mp4 ===
 @dp.message(F.video_note)
 async def handle_video_note(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     vn = message.video_note
     file_path = await bot.download(vn)
     
@@ -155,19 +168,31 @@ async def handle_video_note(message: types.Message):
         f"Сохранено как: {os.path.basename(save_path)}"
     )
 
-# === РЕАКЦИИ НА СООБЩЕНИЯ ===
+# === РЕАКЦИИ: ЗЕРКАЛИМ НА ПОСЛЕДНЕЕ СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ ===
 @dp.message_reaction()
 async def reaction_handler(update: types.MessageReactionUpdated):
-    # Когда кто-то ставит реакцию на сообщение бота
-    if update.new_reaction:
-        emoji = update.new_reaction[0].emoji if hasattr(update.new_reaction[0], 'emoji') else '❤️'
-        print(f"Пользователь {update.user.id} поставил реакцию {emoji}")
-        # Можно ответить в чат, но лучше просто логировать, чтобы не спамить
-        # await bot.send_message(update.chat.id, f"Спасибо за реакцию {emoji}!")
+    user_id = update.user.id
+    # Проверяем, есть ли у нас ID последнего сообщения этого пользователя
+    if user_id in last_user_message_id and update.new_reaction:
+        # Берём первую новую реакцию
+        new_reaction = update.new_reaction[0]
+        if isinstance(new_reaction, ReactionTypeEmoji):
+            emoji = new_reaction.emoji
+            try:
+                # Ставим ту же реакцию на последнее сообщение пользователя
+                await bot.set_message_reaction(
+                    chat_id=update.chat.id,
+                    message_id=last_user_message_id[user_id],
+                    reaction=[ReactionTypeEmoji(emoji=emoji)]
+                )
+                print(f"✅ Зеркальная реакция {emoji} на сообщение {last_user_message_id[user_id]}")
+            except Exception as e:
+                print(f"❌ Ошибка при установке реакции: {e}")
 
-# === ТЕКСТОВОЕ ЭХО (для обычного текста) ===
+# === ТЕКСТОВОЕ ЭХО ===
 @dp.message(F.text)
 async def echo(message: types.Message):
+    last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(f"Ты написал: {message.text}")
 
 # === ЗАПУСК ===
