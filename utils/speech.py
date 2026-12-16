@@ -1,24 +1,18 @@
 import hashlib
 import aiohttp
 
-# Кэш транскрипций
 transcription_cache = {}
 
-async def transcribe_voice(file_path: bytes, api_key: str) -> dict:
-    """
-    Отправляет аудио в Speech2Text API и возвращает результат.
-    Возвращает: {"success": True, "text": "..."} или {"success": False, "error": "..."}
-    """
-    file_hash = hashlib.md5(file_path).hexdigest()
+async def transcribe_voice(file_bytes: bytes, api_key: str) -> dict:
+    file_hash = hashlib.md5(file_bytes).hexdigest()
     
-    # Проверка кэша
     if file_hash in transcription_cache:
         return {"success": True, "text": transcription_cache[file_hash], "cached": True}
     
     try:
         async with aiohttp.ClientSession() as session:
             data = aiohttp.FormData()
-            data.add_field('file', file_path, filename='voice.ogg', content_type='audio/ogg')
+            data.add_field('file', file_bytes, filename='voice.ogg', content_type='audio/ogg')
             
             async with session.post(
                 'https://api.speech2text.ru/v2/stt',
@@ -32,7 +26,7 @@ async def transcribe_voice(file_path: bytes, api_key: str) -> dict:
                     transcription_cache[file_hash] = text
                     return {"success": True, "text": text, "cached": False}
                 else:
-                    return {"success": False, "error": result.get('error', 'Unknown')}
+                    return {"success": False, "error": result.get('error', 'Unknown API error')}
                     
     except Exception as e:
         return {"success": False, "error": str(e)}

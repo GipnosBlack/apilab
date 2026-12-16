@@ -1,16 +1,15 @@
 import asyncio
 import os
 from aiogram import Bot, Dispatcher
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
 from config import BOT_TOKEN, MEDIA_DIR
-from handlers import commands, media, voice
+from handlers import commands, media, voice  # Импортируем роутеры
 
 os.makedirs(MEDIA_DIR, exist_ok=True)
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Регистрируем роутеры
+# Подключаем обработчики
 dp.include_router(commands.router)
 dp.include_router(media.router)
 dp.include_router(voice.router)
