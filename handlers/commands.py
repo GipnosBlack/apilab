@@ -1,7 +1,7 @@
 import random
 from aiogram import Router, F, types
 from aiogram.filters import Command
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, ReactionType
+from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 
 router = Router()
 last_user_message_id = {}
@@ -18,24 +18,17 @@ def main_menu():
 @router.message(Command("start"))
 async def start(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
-    await message.answer(
-        f"Йо, {message.from_user.first_name}! 🔥 Бот обновлён через VS Code!",
-        reply_markup=main_menu()
-    )
+    await message.answer(f"Йо, {message.from_user.first_name}! 🔥", reply_markup=main_menu())
 
 @router.message(Command("help"))
 async def help_cmd(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
-    await message.answer(
-        "Команды:\n/start — меню\n/help — помощь\n\n"
-        "Отправь фото, видео, ГС, документ или кружочек!\n"
-        "Поставь реакцию на моё сообщение — я отвечу тем же!"
-    )
+    await message.answer("Команды:\n/start — меню\n/help — помощь\nОтправь ГС для транскрипции!")
 
 @router.message(F.text == "ℹ️ Инфо")
 async def info(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
-    await message.answer("🤖 API Lab Bot v2\nPython + aiogram 3 | VPS Ubuntu 24.04")
+    await message.answer("🤖 API Lab Bot v2 | Python + aiogram 3")
 
 @router.message(F.text == "🆘 Помощь")
 async def help_btn(message: types.Message):
@@ -68,11 +61,8 @@ async def echo_emoji(message: types.Message):
 @router.message_reaction()
 async def reaction_handler(update: types.MessageReactionUpdated):
     user_id = update.user.id
-    print(f"🔔 Реакция от {user_id}: new={update.new_reaction}")
-    
     if not update.new_reaction or user_id not in last_user_message_id:
         return
-    
     try:
         new_reaction = update.new_reaction[0]
         if hasattr(new_reaction, 'emoji'):
@@ -82,9 +72,8 @@ async def reaction_handler(update: types.MessageReactionUpdated):
                 message_id=last_user_message_id[user_id],
                 reaction=[{"type": "emoji", "emoji": emoji}]
             )
-            print(f"✅ Зеркало: {emoji}")
     except Exception as e:
-        print(f"❌ Ошибка реакции: {e}")
+        print(f"❌ Реакция: {e}")
 
 @router.message(F.text)
 async def echo(message: types.Message):
