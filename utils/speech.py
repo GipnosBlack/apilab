@@ -11,42 +11,46 @@ async def transcribe_voice(file_bytes: bytes, api_key: str) -> dict:
     
     try:
         async with aiohttp.ClientSession() as session:
-            # Актуальный эндпоинт v2
-            url = 'https://api.speech2text.ru/v2/stt'
-            
-            # Формируем multipart/form-data правильно
-            data = aiohttp.FormData()
-            data.add_field(
-                'file', 
-                file_bytes, 
-                filename='voice.ogg', 
-                content_type='audio/ogg; codecs=opus'  # <-- Важно: указываем кодек
-            )
-            
+            # ВАЖНО: Попробуем X-API-Key, так как Bearer часто дает 404/401
             headers = {
-                'Authorization': f'Bearer {api_key}',
-                # Не указываем Content-Type вручную — aiohttp сам выставит boundary
+                'X-API-Key': api_key, 
+                # Если не сработает, раскомментируй следующую строку и закомментируй предыдущую:
+                # 'Authorization': f'Bearer {api_key}'
             }
             
+            data = aiohttp.FormData()
+            # Указываем generic audio/ogg, чтобы сервер сам определил кодек
+            data.add_field('file', file_bytes, filename='voice.ogg', content_type='audio/ogg')
+            
+            url = 'https://api.speech2text.ru/v2/stt'
+            
             async with session.post(url, headers=headers, data=data) as resp:
-                # Логируем статус для отладки
-                print(f"🔊 API Response: {resp.status}")
+                print(f"🔊 Status: {resp.status}")
                 
                 if resp.status == 200:
                     result = await resp.json()
-                    if result.get('result'):
-                        text = result['result'][0]['alternatives'][0]['text']
+                    # Структура ответа может отличаться. Пробуем найти текст везде.
+                    text = ""
+                    if isinstance(result, dict):
+                        if 'result' in result and result['result']:
+                            # Стандартная структура Yandex/Sber
+                            alternatives = result['result'][0].get('alternatives', [])
+                            if alternatives:
+                                text = alternatives[0]['text']
+                        elif 'text' in result:
+                            text = result['text']
+                        elif 'transcript' in result:
+                            text = result['transcript']
+                    
+                    if text:
                         transcription_cache[file_hash] = text
                         return {"success": True, "text": text, "cached": False}
                     else:
-                        return {"success": False, "error": "Empty result from API"}
-                elif resp.status == 404:
-                    return {"success": False, "error": "API endpoint not found (404). Check URL and key."}
-                elif resp.status == 401:
-                    return {"success": False, "error": "Invalid API key (401)."}
+                        return {"success": False, "error": f"No text in response: {str(result)[:100]}"}
+                        
                 else:
-                    error_text = await resp.text()
-                    return {"success": False, "error": f"HTTP {resp.status}: {error_text[:200]}"}
+                    error_body = await resp.text()
+                    return {"success": False, "error": f"HTTP {resp.status}: {error_body[:200]}"}
                     
     except Exception as e:
         return {"success": False, "error": str(e)}
