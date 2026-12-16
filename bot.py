@@ -172,6 +172,7 @@ async def handle_video_note(message: types.Message):
 # === РЕАКЦИИ: ЗЕРКАЛИМ НА ПОСЛЕДНЕЕ СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ ===
 @dp.message_reaction()
 async def reaction_handler(update: types.MessageReactionUpdated):
+    print(f"🔔 Реакция от {update.user.id}: {update.new_reaction}")
     user_id = update.user.id
     if user_id in last_user_message_id and update.new_reaction:
         new_reaction = update.new_reaction[0]
@@ -194,6 +195,8 @@ async def reaction_handler(update: types.MessageReactionUpdated):
 async def echo(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(f"Ты написал: {message.text}")
+
+
 
 # === ЗАПУСК ===
 async def main():
