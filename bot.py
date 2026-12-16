@@ -35,7 +35,7 @@ async def start(message: types.Message):
 async def help_cmd(message: types.Message):
     await message.answer(
         "Команды:\n/start — меню\n/help — помощь\n\n"
-        "Отправь мне фото, видео, голосовое или документ — я сохраню их!"
+        "Отправь мне фото, видео, голосовое, документ или кружочек!"
     )
 
 @dp.message(F.text == "ℹ️ Инфо")
@@ -63,11 +63,18 @@ async def reroll(callback: types.CallbackQuery):
     await callback.message.edit_text(f"🎲 Твоё число: <b>{n}</b>", reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
-@dp.message(F.text)
-async def echo(message: types.Message):
-    await message.answer(f"Ты написал: {message.text}")
+# === ЭХО ДЛЯ ЭМОДЗИ И СТИКЕРОВ (без сохранения) ===
+@dp.message(F.sticker)
+async def echo_sticker(message: types.Message):
+    # Отправляем тот же стикер обратно
+    await message.answer_sticker(sticker=message.sticker.file_id)
 
-# === ОБРАБОТЧИКИ МЕДИА (теперь ПОСЛЕ создания dp!) ===
+@dp.message(F.emoji) 
+async def echo_emoji(message: types.Message):
+    # Если сообщение состоит только из эмодзи — отправляем его же
+    await message.answer(message.text)
+
+# === ОБРАБОТЧИКИ МЕДИА (с сохранением) ===
 @dp.message(F.photo)
 async def handle_photo(message: types.Message):
     photo = message.photo[-1]
@@ -130,6 +137,38 @@ async def handle_document(message: types.Message):
         f"Размер: {doc.file_size // 1024} КБ\n"
         f"Сохранено как: {os.path.basename(save_path)}"
     )
+
+# === КРУЖОЧКИ (VIDEO NOTE) - сохраняем как mp4 ===
+@dp.message(F.video_note)
+async def handle_video_note(message: types.Message):
+    vn = message.video_note
+    file_path = await bot.download(vn)
+    
+    save_path = f"{MEDIA_DIR}/circle_{message.from_user.id}_{int(message.date.timestamp())}.mp4"
+    with open(save_path, "wb") as f:
+        f.write(file_path.read())
+    
+    await message.answer(
+        f"⭕ Кружочек получен!\n"
+        f"Длительность: {vn.duration} сек\n"
+        f"Диаметр: {vn.length} px\n"
+        f"Сохранено как: {os.path.basename(save_path)}"
+    )
+
+# === РЕАКЦИИ НА СООБЩЕНИЯ ===
+@dp.message_reaction()
+async def reaction_handler(update: types.MessageReactionUpdated):
+    # Когда кто-то ставит реакцию на сообщение бота
+    if update.new_reaction:
+        emoji = update.new_reaction[0].emoji if hasattr(update.new_reaction[0], 'emoji') else '❤️'
+        print(f"Пользователь {update.user.id} поставил реакцию {emoji}")
+        # Можно ответить в чат, но лучше просто логировать, чтобы не спамить
+        # await bot.send_message(update.chat.id, f"Спасибо за реакцию {emoji}!")
+
+# === ТЕКСТОВОЕ ЭХО (для обычного текста) ===
+@dp.message(F.text)
+async def echo(message: types.Message):
+    await message.answer(f"Ты написал: {message.text}")
 
 # === ЗАПУСК ===
 async def main():
