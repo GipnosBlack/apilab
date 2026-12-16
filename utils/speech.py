@@ -26,7 +26,7 @@ async def transcribe_voice(file_bytes: bytes, api_key: str) -> dict:
                     transcription_cache[file_hash] = text
                     return {"success": True, "text": text, "cached": False}
                 else:
-                    return {"success": False, "error": result.get('error', 'Unknown API error')}
+                    return {"success": False, "error": result.get('error', 'Unknown')}
                     
     except Exception as e:
         return {"success": False, "error": str(e)}

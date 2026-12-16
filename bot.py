@@ -2,14 +2,13 @@ import asyncio
 import os
 from aiogram import Bot, Dispatcher
 from config import BOT_TOKEN, MEDIA_DIR
-from handlers import commands, media, voice  # Импортируем роутеры
+from handlers import commands, media, voice
 
 os.makedirs(MEDIA_DIR, exist_ok=True)
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Подключаем обработчики
 dp.include_router(commands.router)
 dp.include_router(media.router)
 dp.include_router(voice.router)
