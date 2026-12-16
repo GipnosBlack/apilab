@@ -172,23 +172,32 @@ async def handle_video_note(message: types.Message):
 # === РЕАКЦИИ: ЗЕРКАЛИМ НА ПОСЛЕДНЕЕ СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ ===
 @dp.message_reaction()
 async def reaction_handler(update: types.MessageReactionUpdated):
-    print(f"🔔 Реакция от {update.user.id}: {update.new_reaction}")
     user_id = update.user.id
-    if user_id in last_user_message_id and update.new_reaction:
+    
+    # Логируем для отладки
+    print(f"🔔 Реакция от {user_id}: new={update.new_reaction}, old={update.old_reaction}")
+    
+    # Проверяем, есть ли новые реакции И ID последнего сообщения
+    if not update.new_reaction or user_id not in last_user_message_id:
+        return
+    
+    try:
         new_reaction = update.new_reaction[0]
-        # Проверяем, что реакция - это эмодзи (а не кастомный стикер)
-        if isinstance(new_reaction, ReactionType) and hasattr(new_reaction, 'emoji'):
+        
+        # Работаем только с эмодзи-реакциями
+        if hasattr(new_reaction, 'emoji'):
             emoji = new_reaction.emoji
-            try:
-                # Ставим ту же реакцию на последнее сообщение пользователя
-                await bot.set_message_reaction(
-                    chat_id=update.chat.id,
-                    message_id=last_user_message_id[user_id],
-                    reaction=[ReactionType(emoji=emoji)]  # <-- ИСПРАВЛЕНО: ReactionType вместо ReactionTypeEmoji
-                )
-                print(f"✅ Реакция {emoji} на сообщение {last_user_message_id[user_id]}")
-            except Exception as e:
-                print(f"❌ Ошибка реакции: {e}")
+            
+            # Ставим зеркальную реакцию
+            await bot.set_message_reaction(
+                chat_id=update.chat.id,
+                message_id=last_user_message_id[user_id],
+                reaction=[{"type": "emoji", "emoji": emoji}]
+            )
+            print(f"✅ Зеркало: {emoji} на msg {last_user_message_id[user_id]}")
+            
+    except Exception as e:
+        print(f"❌ Ошибка зеркалирования: {e}")
 
 # === ТЕКСТОВОЕ ЭХО ===
 @dp.message(F.text)
