@@ -4,7 +4,7 @@ import random
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-from aiogram.enums import ReactionTypeEmoji
+from aiogram.enums import ReactionTypeEmoji  # <-- ВАЖНО: явный импорт
 
 # === КОНФИГУРАЦИЯ ===
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -14,7 +14,7 @@ os.makedirs(MEDIA_DIR, exist_ok=True)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# Хранилище последнего сообщения пользователя (для реакций)
+# Хранилище последнего сообщения пользователя
 last_user_message_id = {}
 
 # === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
@@ -72,14 +72,15 @@ async def reroll(callback: types.CallbackQuery):
     await callback.message.edit_text(f"🎲 Твоё число: <b>{n}</b>", reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
-# === ЭХО ДЛЯ СТИКЕРОВ И ЭМОДЗИ ===
+# === ЭХО ДЛЯ СТИКЕРОВ И ЭМОДЗИ (безопасная версия) ===
 @dp.message(F.sticker)
 async def echo_sticker(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
     await message.answer_sticker(sticker=message.sticker.file_id)
 
-@dp.message(F.text.regexp(r'^[\U0001F600-\U0001F64F\U0001F300-\U0001F5FF\U0001F680-\U0001F6FF\U0001F1E0-\U0001F1FF\U00002702-\U000027B0\U000024C2-\U0001F251]+$'))
+@dp.message(lambda msg: msg.text and len(msg.text.strip()) <= 2 and all(ord(c) > 127 for c in msg.text))
 async def echo_emoji(message: types.Message):
+    """Ловит сообщения из 1-2 эмодзи без сложных регулярок"""
     last_user_message_id[message.from_user.id] = message.message_id
     await message.answer(message.text)
 
@@ -172,22 +173,19 @@ async def handle_video_note(message: types.Message):
 @dp.message_reaction()
 async def reaction_handler(update: types.MessageReactionUpdated):
     user_id = update.user.id
-    # Проверяем, есть ли у нас ID последнего сообщения этого пользователя
     if user_id in last_user_message_id and update.new_reaction:
-        # Берём первую новую реакцию
         new_reaction = update.new_reaction[0]
         if isinstance(new_reaction, ReactionTypeEmoji):
             emoji = new_reaction.emoji
             try:
-                # Ставим ту же реакцию на последнее сообщение пользователя
                 await bot.set_message_reaction(
                     chat_id=update.chat.id,
                     message_id=last_user_message_id[user_id],
                     reaction=[ReactionTypeEmoji(emoji=emoji)]
                 )
-                print(f"✅ Зеркальная реакция {emoji} на сообщение {last_user_message_id[user_id]}")
+                print(f"✅ Реакция {emoji} на сообщение {last_user_message_id[user_id]}")
             except Exception as e:
-                print(f"❌ Ошибка при установке реакции: {e}")
+                print(f"❌ Ошибка реакции: {e}")
 
 # === ТЕКСТОВОЕ ЭХО ===
 @dp.message(F.text)
