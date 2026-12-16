@@ -4,7 +4,7 @@ import random
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-from aiogram.enums import ReactionTypeEmoji  # <-- ВАЖНО: явный импорт
+from aiogram.types import ReactionType  # <-- ИСПРАВЛЕНО: правильное название класса
 
 # === КОНФИГУРАЦИЯ ===
 BOT_TOKEN = os.getenv("BOT_TOKEN")
@@ -72,7 +72,7 @@ async def reroll(callback: types.CallbackQuery):
     await callback.message.edit_text(f"🎲 Твоё число: <b>{n}</b>", reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
-# === ЭХО ДЛЯ СТИКЕРОВ И ЭМОДЗИ (безопасная версия) ===
+# === ЭХО ДЛЯ СТИКЕРОВ И ЭМОДЗИ ===
 @dp.message(F.sticker)
 async def echo_sticker(message: types.Message):
     last_user_message_id[message.from_user.id] = message.message_id
@@ -175,13 +175,15 @@ async def reaction_handler(update: types.MessageReactionUpdated):
     user_id = update.user.id
     if user_id in last_user_message_id and update.new_reaction:
         new_reaction = update.new_reaction[0]
-        if isinstance(new_reaction, ReactionTypeEmoji):
+        # Проверяем, что реакция - это эмодзи (а не кастомный стикер)
+        if isinstance(new_reaction, ReactionType) and hasattr(new_reaction, 'emoji'):
             emoji = new_reaction.emoji
             try:
+                # Ставим ту же реакцию на последнее сообщение пользователя
                 await bot.set_message_reaction(
                     chat_id=update.chat.id,
                     message_id=last_user_message_id[user_id],
-                    reaction=[ReactionTypeEmoji(emoji=emoji)]
+                    reaction=[ReactionType(emoji=emoji)]  # <-- ИСПРАВЛЕНО: ReactionType вместо ReactionTypeEmoji
                 )
                 print(f"✅ Реакция {emoji} на сообщение {last_user_message_id[user_id]}")
             except Exception as e:
